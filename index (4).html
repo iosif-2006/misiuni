@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Misiuni Leonida</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120a1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Misiuni">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&display=swap">
+<style>
+:root{--bg:#120a1f;--panel:#1d1230;--ink:#fff4e6;--mute:#b9a6d6;--pink:#ff2d8a;--gold:#ffc83d;--teal:#2fd6c4;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top,0px)}
+header{background:var(--panel);border-bottom:2px solid var(--pink);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.top{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:17px;letter-spacing:2px;text-transform:uppercase;font-style:italic;color:var(--gold)}
+#who{background:none;border:1px solid var(--mute);color:var(--ink);border-radius:20px;padding:4px 12px;font-size:13px}
+.zones{display:flex;gap:6px;overflow-x:auto}
+.zones button{flex:none;background:#2a1b45;border:1px solid #4a3470;color:var(--ink);border-radius:16px;padding:6px 12px;font-size:13px}
+.zones button.on{background:var(--pink);border-color:var(--pink)}
+#sf{display:flex;gap:6px}
+#sf input{flex:1;margin:0}
+#sf button{flex:none;width:auto;padding:0 14px}
+#wrap{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:#0d0818}
+#map.place{cursor:crosshair}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.95)}
+#hud{position:absolute;top:10px;left:10px;right:10px;z-index:1000;background:rgba(18,22,52,.92);border-top:3px solid var(--pink);padding:12px 16px 14px;color:#fff;box-shadow:0 4px 14px #000a;max-width:520px;pointer-events:none}
+#hudtitle{display:block;font-family:Oswald,"Arial Narrow",Impact,sans-serif;font-weight:600;font-size:24px;text-transform:uppercase;line-height:1.1}
+.ap{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:16px}
+.hp{color:var(--pink);font-weight:bold}
+#hudd{margin:8px 0 0;font-size:15px;line-height:1.35}
+.emo{font-size:28px;filter:drop-shadow(0 2px 3px #000);text-align:center;line-height:1}
+.emo.mine{animation:b 1.4s infinite}
+.emo.done{opacity:.5;filter:grayscale(1)}
+@keyframes b{50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.emo.mine{animation:none}}
+footer{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--panel)}
+#hint{text-align:center;font-size:12px;color:var(--mute);margin-top:6px;min-height:16px}
+input,textarea{width:100%;background:#2a1b45;border:1px solid #4a3470;color:var(--ink);border-radius:8px;padding:10px;font-size:16px;margin:5px 0;font-family:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn{width:100%;border:0;border-radius:10px;padding:13px;font-size:15px;font-weight:bold;background:var(--pink);color:#fff;font-family:inherit}
+.btn.alt{background:#3a2a5c}.btn.ok{background:var(--teal);color:#07211e}
+a.btn{display:block;text-align:center;text-decoration:none}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:3px solid var(--gold);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .25s;max-width:520px;margin:0 auto;z-index:2000}
+#sheet.open{transform:none}
+#sheet h2{margin:0 0 8px;font-size:17px;color:var(--gold);text-transform:uppercase;letter-spacing:1px}
+#sheet p{margin:6px 0;color:var(--mute);font-size:14px}
+#pass{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#000d;z-index:3000;text-align:center;padding:20px}
+#pass.show{display:flex}
+#pass b{font-size:clamp(34px,11vw,60px);color:var(--gold);font-style:italic;text-shadow:3px 3px 0 var(--pink)}
+#pass span{margin-top:12px;font-size:18px}
+#pick{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:4000;padding:20px;text-align:center}
+#pick.show{display:flex}#pick .btn{max-width:280px}
+</style>
+</head>
+<body>
+<header>
+ <div class="top"><h1>Misiuni Leonida</h1><button id="who"></button></div>
+ <div class="zones" id="zones"></div>
+ <form id="sf"><input id="q" placeholder="Caută o adresă sau un loc" aria-label="Caută o adresă sau un loc"><button class="btn alt" type="submit">Caută</button></form>
+</header>
+<div id="wrap"><div id="map"></div>
+ <div id="hud"><b id="hudtitle"></b><div class="ap"><span class="hp">+♥</span><span id="hudt"></span></div><p id="hudd"></p></div>
+</div>
+<footer><button class="btn" id="add">+ Misiune nouă</button><div id="hint"></div></footer>
+<div id="sheet"></div>
+<div id="pass"><b>MISIUNE ÎNDEPLINITĂ</b><span id="reward"></span></div>
+<div id="pick"><h1>Cine ești?</h1><button class="btn" data-p="Sofia">Sunt Sofia</button><button class="btn ok" data-p="Florin">Sunt Florin</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+var SUPA_URL="https://hfysthzntobcjkhslpol.supabase.co",SUPA_KEY="sb_publishable_rgMf1Cb8mdXymKhvWYTslw_TZieTzFP";
+var sb=supabase.createClient(SUPA_URL,SUPA_KEY);
+var NAMES=["Sofia","Florin"],me=null,tasks=[],sel=null,placing=false,tmp=null;
+var g=function(i){return document.getElementById(i)};
+try{me=localStorage.getItem("me")}catch(e){}
+function other(){return me==="Florin"?"Sofia":"Florin"}
+function el(t,p,k){var e=document.createElement(t);Object.keys(p||{}).forEach(function(x){if(x==="text")e.textContent=p[x];else if(x==="on")e.addEventListener("click",p[x]);else e.setAttribute(x,p[x])});(k||[]).forEach(function(c){e.appendChild(c)});return e}
+function hint(t){g("hint").textContent=t||""}
+
+/* hartă */
+var map=L.map("map",{zoomControl:false}).setView([44.4268,26.1025],12);
+L.control.zoom({position:"bottomright"}).addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);
+var layer=L.layerGroup().addTo(map);
+
+/* zone */
+var ZONES=[["București",[44.4268,26.1025],12],["Târgoviște",[44.9256,25.4567],13],["Lazuri, Dâmbovița",null,14]];
+ZONES.forEach(function(z,i){
+ var b=el("button",{text:z[0],on:function(){
+  document.querySelectorAll("#zones button").forEach(function(x){x.classList.remove("on")});b.classList.add("on");
+  if(z[1])map.flyTo(z[1],z[2]);else geocode("Lazuri, Dâmbovița",z[2])}});
+ g("zones").appendChild(b)});
+function geocode(q,zoom){
+ hint("Caut...");
+ return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ro&q="+encodeURIComponent(q))
+  .then(function(r){return r.json()}).then(function(a){
+   if(a&&a[0]){map.flyTo([+a[0].lat,+a[0].lon],zoom||15);hint(a[0].display_name.slice(0,70))}else hint("Nu am găsit locul. Încearcă altfel.")})
+  .catch(function(){hint("Căutarea nu merge acum.")})}
+g("sf").addEventListener("submit",function(ev){ev.preventDefault();var q=g("q").value.trim();if(q)geocode(q,16)});
+
+/* utilizator */
+function setMe(p){me=p;try{localStorage.setItem("me",p)}catch(e){}g("pick").classList.remove("show");g("who").textContent="Joc ca "+p+" ↻";render()}
+document.querySelectorAll("#pick .btn").forEach(function(b){b.addEventListener("click",function(){setMe(b.dataset.p)})});
+g("who").addEventListener("click",function(){g("pick").classList.add("show")});
+if(NAMES.indexOf(me)>-1)g("who").textContent="Joc ca "+me+" ↻";else{me=null;g("pick").classList.add("show")}
+
+/* card sus */
+function updateHud(){
+ var t=null;
+ if(sel)t=tasks.filter(function(x){return x.id===sel})[0]||null;
+ if(!t&&me)t=tasks.filter(function(x){return x.to_user===me&&!x.done})[0]||null;
+ if(t){g("hudtitle").textContent=t.title;g("hudt").textContent=t.from_user+" will appreciate this";g("hudd").textContent=t.descr||"";g("hudd").style.display=t.descr?"":"none"}
+ else{g("hudtitle").textContent="Nicio misiune";g("hudt").textContent=(me?other():"...")+" will appreciate this";g("hudd").textContent="Apasă + Misiune nouă ca să-i dai una.";g("hudd").style.display=""}
+}
+function render(){
+ updateHud();layer.clearLayers();
+ tasks.forEach(function(t){
+  var mine=t.to_user===me&&!t.done;
+  var ic=L.divIcon({className:"emo"+(mine?" mine":"")+(t.done?" done":""),html:t.done?"✅":(t.to_user===me?"⭐":"📍"),iconSize:[34,34],iconAnchor:[17,30]});
+  L.marker([t.lat,t.lng],{icon:ic,title:t.title}).on("click",function(){showTask(t)}).addTo(layer)})}
+
+/* sheet */
+function closeSheet(){g("sheet").classList.remove("open");if(tmp){map.removeLayer(tmp);tmp=null}}
+function showTask(t){
+ sel=t.id;updateHud();
+ var kids=[el("h2",{text:t.done?"Misiune îndeplinită ✅":"Detalii misiune"}),el("p",{text:"De la "+t.from_user+" pentru "+t.to_user})];
+ if(t.reward)kids.push(el("p",{text:"Recompensă: "+t.reward}));
+ if(t.addr)kids.push(el("p",{text:"Loc: "+t.addr}));
+ kids.push(el("a",{"class":"btn ok",href:"https://www.google.com/maps/dir/?api=1&destination="+t.lat+","+t.lng,target:"_blank",rel:"noopener",text:"Navighează în Google Maps"}));
+ var row=el("div",{"class":"row"},[el("button",{"class":"btn alt",text:"Închide",on:closeSheet})]);
+ if(!t.done&&t.to_user===me)row.appendChild(el("button",{"class":"btn",text:"Am terminat!",on:function(){
+  sb.from("misiuni").update({done:true}).eq("id",t.id).then(function(r){if(r.error)hint("Nu am putut salva.");else load()});closeSheet();celebrate(t)}}));
+ if(t.from_user===me||t.done)row.appendChild(el("button",{"class":"btn alt",text:"Șterge",on:function(){
+  sb.from("misiuni").delete().eq("id",t.id).then(function(){load()});closeSheet()}}));
+ kids.push(row);g("sheet").replaceChildren.apply(g("sheet"),kids);g("sheet").classList.add("open")}
+function celebrate(t){g("reward").textContent=t.reward?"Recompensă: "+t.reward:"Respect +100";g("pass").classList.add("show");setTimeout(function(){g("pass").classList.remove("show")},2600)}
+
+/* misiune nouă */
+g("add").addEventListener("click",function(){
+ if(!me){g("pick").classList.add("show");return}
+ closeSheet();placing=true;g("map").classList.add("place");hint("Atinge harta unde vrei pinul 📍")});
+map.on("click",function(ev){
+ if(!placing)return;placing=false;g("map").classList.remove("place");hint("");
+ tmp=L.marker(ev.latlng,{icon:L.divIcon({className:"emo",html:"📍",iconSize:[34,34],iconAnchor:[17,30]}),interactive:false}).addTo(map);
+ var ti=el("input",{placeholder:"Misiunea (ex: cumpără pâine)",maxlength:80}),
+ ds=el("textarea",{placeholder:"Descriere (ex: Ia pâine de la Mega Image, să avem la cină)",maxlength:200,rows:2}),
+ re=el("input",{placeholder:"Recompensă (ex: o îmbrățișare, 500$)",maxlength:60}),
+ ad=el("input",{placeholder:"Numele locului, opțional (ex: Mega Image Dristor)",maxlength:100});
+ g("sheet").replaceChildren(el("h2",{text:"Misiune nouă pentru "+other()}),ti,ds,re,ad,
+  el("div",{"class":"row"},[el("button",{"class":"btn alt",text:"Anulează",on:closeSheet}),
+  el("button",{"class":"btn",text:"Trimite misiunea",on:function(){
+   var title=ti.value.trim();if(!title){ti.focus();return}
+   var row={id:"t"+Date.now(),title:title,descr:ds.value.trim(),reward:re.value.trim(),addr:ad.value.trim(),lat:ev.latlng.lat,lng:ev.latlng.lng,from_user:me,to_user:other(),done:false,created_at:Date.now()};
+   sel=row.id;
+   sb.from("misiuni").insert(row).then(function(r){if(r.error){hint("Nu am putut salva misiunea.");console.error(r.error)}else load()});
+   closeSheet()}})]));
+ g("sheet").classList.add("open")});
+
+/* date */
+function load(){
+ return sb.from("misiuni").select("*").order("created_at",{ascending:false}).then(function(r){
+  if(r.error){hint("Nu pot citi misiunile. Ai rulat SQL-ul în Supabase?");console.error(r.error);return}
+  tasks=r.data||[];render()})}
+load();setInterval(load,20000);
+try{sb.channel("misiuni-live").on("postgres_changes",{event:"*",schema:"public",table:"misiuni"},load).subscribe()}catch(e){}
+document.addEventListener("visibilitychange",function(){if(!document.hidden)load()});
+})();
+</script>
+</body>
+</html>
